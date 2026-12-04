@@ -33,6 +33,11 @@
   $('#outletOpeningText').textContent = content.management.outletOpening;
 
   const featured = content.events.filter(x=>x.featured);
+  if (core.isClosed(content.campaign?.status) && content.campaign.name) {
+    const campaign = content.campaign;
+    featured.push({name:campaign.name, location:campaign.concept, dateLabel:campaign.start,
+      duration:campaign.duration, summary:campaign.summary, image:campaign.image, scale:campaign.status});
+  }
   $('#eventGrid').innerHTML = featured.map(x=>`<article class="event-card card reveal"><img src="${esc(x.image)}" alt="${esc(x.name)}"><div class="body"><div class="meta">${esc(x.location)} • ${esc(x.dateLabel)} • ${esc(x.duration)}</div><h3>${esc(x.name)}</h3><p>${esc(x.summary)}</p><div class="event-scale">${esc(x.scale)}</div></div></article>`).join('');
   $('#eventCount').textContent = content.stats.find(x=>x.label.toLowerCase().includes('events'))?.value || '10+';
 
@@ -42,6 +47,8 @@
   $('#campaignMeta').textContent = `${content.campaign.start} • ${content.campaign.duration}`;
   $('#campaignSummary').textContent = content.campaign.summary;
   $('#campaignStatus').textContent = content.campaign.status;
+  $('#campaign').hidden = core.isClosed(content.campaign.status);
+  if ($('#campaign').hidden) $('#campaign').style.display = 'none';
 
   $('#suppliers').innerHTML = content.suppliers.map(x=>`<span class="chip">${esc(x)}</span>`).join('');
   $('#posSystems').innerHTML = content.systems.pos.map(x=>`<div class="sys"><b>${esc(x.name)}</b><span>${esc(x.level)}</span></div>`).join('');
