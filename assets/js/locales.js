@@ -88,7 +88,7 @@
    else if(key.includes(' • ')){n.nodeValue=n.nodeValue.split(' • ').map(part=>map.get(part.trim().toLowerCase())||part).join(' • ');}
   }
   // Custom CMS descriptions remain authoritative in their original language.
-  document.title=locale==='de'?'MD Mehedi Hasan | Gastronomie- und Café-Management | VAE':'MD Mehedi Hasan | إدارة المقاهي وعمليات الضيافة | الإمارات وألمانيا';
+  document.title=locale==='de'?'MD Mehedi Hasan | Gastronomie- und Café-Management | VAE':'MD Mehedi Hasan | إدارة المقاهي وعمليات الضيافة | الإمارات';
  }
  translate();
  document.addEventListener('portfolio:ready',translate,{once:true});

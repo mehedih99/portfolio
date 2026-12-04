@@ -14,8 +14,7 @@
     const stats=(c.stats||[]).map(s=>`<div class="stat"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('');
     const languages=(c.profile.languages||[]).map(x=>`${x.name}: ${x.level}`).join(' • ');
     const mobility=(c.profile.mobility||[]).join(' • ');
-    const featured=(c.events||[]).filter(x=>x.featured).slice(0,4);
-    const eventCards=featured.map(x=>`<article class="event"><div class="event-media">${img(x.image,x.name)}</div><div class="event-body"><div class="meta">${esc(x.location)} • ${esc(x.dateLabel)} • ${esc(x.duration)}</div><h3>${esc(x.name)}</h3><p>${esc(x.summary)}</p><div class="scale">${esc(x.scale)}</div></div></article>`).join('');
+    const featured=core.sortedEvents(c);
     const resp=(c.management?.responsibilities||[]).map(x=>`<div class="bullet">${esc(x)}</div>`).join('');
     const pos=(c.systems?.pos||[]).map(x=>`<div class="sys"><b>${esc(x.name)}</b><span>${esc(x.level)}</span></div>`).join('');
     const digital=(c.digitalSkills||[]).map(x=>`<div class="skill"><b>${esc(x.name)}</b><span>${esc(x.level)}</span></div>`).join('');
@@ -35,20 +34,30 @@
 
     add('Management',`<div class="eyebrow">Executive Profile</div><h2 class="title">Management mindset.<br>Hands-on execution.</h2><p class="subtitle">${esc(c.profile.summary)}</p><div class="rule"></div><div class="grid2"><div><div class="eyebrow">Current Management Scope</div><div class="bullets" style="margin-top:10px">${resp}</div></div><div><div class="card dark"><div class="eyebrow" style="color:#d8ba8d">Pre-opening & Launch</div><div class="big-number">${esc(outletCount)}</div><h3>New outlet openings</h3><p>${esc(c.management?.outletOpening)}</p></div><div class="card soft" style="margin-top:9px"><div class="eyebrow">Languages & Mobility</div><p style="margin-top:8px"><b>${esc(languages)}</b><br>${esc(mobility)}</p></div></div></div>`);
 
+    add('Ownership & Improvement',`<div class="eyebrow">Ownership mindset</div><h2 class="title">Responsible leadership.<br>Practical improvement.</h2><p class="subtitle">${esc(c.profile.ownership)}</p><div class="rule"></div><div class="portal-box"><h3>${esc(c.portal.impact)}</h3><p>${esc(c.portal.workflow)}</p></div><p>Developed a custom portal to support team ordering, attendance and daily operational coordination.</p>`);
+
     chunks(c.career||[],7).forEach((group,idx)=>{
       const career=group.map(x=>`<div class="timeline-item"><div class="timeline-period">${esc(x.period)}</div><div class="timeline-body"><h3>${esc(x.title)}</h3><div class="company">${esc(x.company)} • ${esc(x.location)}</div><p>${esc(x.summary)}</p></div></div>`).join('');
       add(idx?'Career Continued':'Career',`<div class="eyebrow">Career Journey</div><h2 class="title">${idx?'Career progression continued.':'From leadership foundation<br>to UAE cafe management.'}</h2><div class="rule"></div><div class="timeline">${career}</div>`);
     });
 
-    add('Events',`<div class="eyebrow">Event Management</div><h2 class="title">Selected major activations.</h2><p class="subtitle">Featured projects from a wider record of ${esc(eventCount)} successfully managed events, covering staffing, purchasing, stock, setup, service continuity and on-site execution.</p><div class="rule"></div><div class="event-grid">${eventCards}</div>`);
+    featured.forEach(event=>{
+      const words=String(event.summary || '').split(/\s+/).filter(Boolean);
+      const batches=[];
+      let offset=0;
+      do {
+        const limit=offset===0?180:330;
+        batches.push([words.slice(offset,offset+limit).join(' ')]);
+        offset+=limit;
+      } while(offset<words.length);
+      batches.forEach((group,index)=>add('Events',`<div class="eyebrow">Events & activations • ${esc(event.status)}</div><h2 class="title">${esc(event.name)}${index?' — continued':''}</h2><p class="subtitle">${esc([event.location,event.dateLabel || event.startDate,event.duration,event.scale].filter(Boolean).join(' • '))}</p><div class="rule"></div>${index?'':'<div class="event-cover">'+img(event.image || 'assets/images/goya_profile.webp',event.name)+'</div>'}${group.map(text=>'<p class="event-copy">'+esc(text)+'</p>').join('')}`));
+    });
 
     add('Commercial',`<div class="eyebrow">Commercial Operations</div><h2 class="title">Procurement, suppliers & POS.</h2><div class="grid2"><div class="card soft"><div class="eyebrow">Supplier Network</div><h3>20+ vendor relationships</h3>${chips(c.suppliers)}<p style="margin-top:10px">Daily and recurring ordering, stock continuity, emergency sourcing, vendor follow-up and purchase planning across food, beverage, dairy, produce, packaging and specialty ingredients.</p></div><div><div class="eyebrow">POS & Business Systems</div><div class="systems" style="margin-top:9px">${pos}</div><div class="eyebrow" style="margin-top:13px">Delivery Platforms</div>${chips(c.systems?.delivery)}<div class="eyebrow" style="margin-top:13px">Cashiering</div>${chips(c.systems?.cashiering)}</div></div>`);
 
     add('Coffee',`<div class="eyebrow">Beverage Expertise</div><h2 class="title">Technical coffee knowledge<br>supporting management.</h2><p class="subtitle">${esc(c.coffee?.summary)}</p><div class="rule"></div><div class="grid2"><div><div class="bullets">${(c.coffee?.capabilities||[]).map(x=>`<div class="bullet">${esc(x)}</div>`).join('')}</div></div><div><div class="card soft"><div class="eyebrow">Commercial Espresso Machines</div>${chips(c.coffee?.machines)}</div><div class="card soft" style="margin-top:9px"><div class="eyebrow">Manual Brewing</div>${chips(c.coffee?.brewing)}</div></div></div>`);
 
-    add('Digital',`<div class="eyebrow">Digital Operations</div><h2 class="title">Smart workflows & custom<br>process improvement.</h2><div class="portal-box"><div class="eyebrow" style="color:#d8ba8d">${esc(c.portal?.name)}</div><h3>${esc(c.portal?.title)}</h3><p>${esc(c.portal?.summary)}</p></div><div class="features">${features}</div>${portalShots?`<div class="portal-shots">${portalShots}</div>`:''}<div class="grid2" style="margin-top:10px"><div class="card soft"><div class="eyebrow">Computer & Digital Skills</div><div class="skill-table" style="margin-top:9px">${digital}</div></div><div class="card soft"><div class="eyebrow">Working Style</div><h3 style="font-size:19px;margin-top:8px">Use systems, data and practical automation to make operations easier, faster and more consistent.</h3></div></div>`);
-
-    add('Campaign',`<div class="eyebrow">Current Campaign & Outlet Growth</div><h2 class="title">Seasonal activation and<br>new outlet experience.</h2><div class="rule"></div><div class="campaign-layout"><div class="campaign-photo">${img(c.campaign?.image,c.campaign?.name)}</div><div class="campaign-info"><div class="card fill"><div class="eyebrow">${esc(c.campaign?.status)}</div><h3 style="font-size:20px;margin-top:7px">${esc(c.campaign?.name)}</h3><p><b>${esc(c.campaign?.concept)}</b><br>${esc(c.campaign?.start)} • ${esc(c.campaign?.duration)}</p><p style="margin-top:10px">${esc(c.campaign?.summary)}</p></div><div class="card dark"><div class="big-number">${esc(outletCount)}</div><h3>New outlet openings</h3><p>${esc(c.management?.outletOpening)}</p></div></div></div>`);
+    add('Digital',`<div class="eyebrow">Digital Operations</div><h2 class="title">Smart workflows & custom<br>process improvement.</h2><div class="portal-box"><div class="eyebrow" style="color:#d8ba8d">${esc(c.portal?.name)}</div><h3>${esc(c.portal?.title)}</h3><p>${esc(c.portal?.summary)}</p></div><div class="card soft"><h3>${esc(c.portal?.impact)}</h3><p>${esc(c.portal?.workflow)}</p></div><div class="features">${features}</div>${portalShots?`<div class="portal-shots">${portalShots}</div>`:''}<div class="grid2" style="margin-top:10px"><div class="card soft"><div class="eyebrow">Computer & Digital Skills</div><div class="skill-table" style="margin-top:9px">${digital}</div></div><div class="card soft"><div class="eyebrow">Working Style</div><h3 style="font-size:19px;margin-top:8px">Use systems, data and practical automation to make operations easier, faster and more consistent.</h3></div></div>`);
 
     chunks(c.education||[],4).forEach((group,idx)=>{
       const certs=group.map(x=>`<article class="cert"><div class="cert-media">${img(x.image,x.title)}</div><div class="cert-body"><h3>${esc(x.title)}</h3><p><b>${esc(x.institution)}</b><br>${esc(x.detail)}</p></div></article>`).join('');
