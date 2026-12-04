@@ -61,6 +61,10 @@
     },
     normalizeContent(source){
       const content = this.clone(source);
+      const legacyHeadline = 'F&B Operations & Cafe Management Professional';
+      if(content.profile.headline === legacyHeadline) content.profile.headline = 'Café Management | Team Leadership | F&B Operations';
+      const legacyCopy={"F&B Operations & Cafe Management Professional":"Café Management | Team Leadership | F&B Operations","Hands-on leadership across people, purchasing, inventory, events, sales, specialty coffee and smart digital operations.":"I coordinate people, suppliers and daily service so café operations run consistently. My UAE experience includes team supervision, purchasing, inventory control, event delivery and support for new outlet openings.","UAE hospitality professional with a management mindset and floor-level operational strength. At Goya Cafe, I progressed from Head Barista into cafe management by taking ownership across team scheduling, purchasing, supplier coordination, monthly inventory, Foodics, delivery platforms, events, sales support and day-to-day outlet operations.":"I am a UAE-based hospitality professional who progressed from Head Barista into café management at Goya Cafe. I bring hands-on experience in shift planning, team coaching, supplier coordination, inventory control and daily outlet operations. My work also includes large event activations and support for four outlet openings. I combine service-floor knowledge with business studies and practical digital systems to keep operations organised and accountable."};
+      for(const key of ['headline','subheadline','summary']) { if(legacyCopy[content.profile[key]]) content.profile[key]=legacyCopy[content.profile[key]]; }
       content.events = content.events || [];
       if (!content.eventSchemaVersion && content.campaign?.name) {
         const campaign = content.campaign;
