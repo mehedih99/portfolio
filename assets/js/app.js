@@ -32,23 +32,21 @@
   $('#responsibilities').innerHTML = content.management.responsibilities.map(x=>`<div class="responsibility reveal">${esc(x)}</div>`).join('');
   $('#outletOpeningText').textContent = content.management.outletOpening;
 
-  const featured = content.events.filter(x=>x.featured);
-  if (core.isClosed(content.campaign?.status) && content.campaign.name) {
-    const campaign = content.campaign;
-    featured.push({name:campaign.name, location:campaign.concept, dateLabel:campaign.start,
-      duration:campaign.duration, summary:campaign.summary, image:campaign.image, scale:campaign.status});
-  }
-  $('#eventGrid').innerHTML = featured.map(x=>`<article class="event-card card reveal"><img src="${esc(x.image)}" alt="${esc(x.name)}"><div class="body"><div class="meta">${esc(x.location)} • ${esc(x.dateLabel)} • ${esc(x.duration)}</div><h3>${esc(x.name)}</h3><p>${esc(x.summary)}</p><div class="event-scale">${esc(x.scale)}</div></div></article>`).join('');
-  $('#eventCount').textContent = content.stats.find(x=>x.label.toLowerCase().includes('events'))?.value || '10+';
-
-  $('#campaignImage').src = content.campaign.image;
-  $('#campaignName').textContent = content.campaign.name;
-  $('#campaignConcept').textContent = content.campaign.concept;
-  $('#campaignMeta').textContent = `${content.campaign.start} • ${content.campaign.duration}`;
-  $('#campaignSummary').textContent = content.campaign.summary;
-  $('#campaignStatus').textContent = content.campaign.status;
-  $('#campaign').hidden = core.isClosed(content.campaign.status);
-  if ($('#campaign').hidden) $('#campaign').style.display = 'none';
+  const locale = document.documentElement.lang || 'en';
+  const statusLabels = {en:{Upcoming:'Upcoming',Active:'Active',Completed:'Completed'},de:{Upcoming:'Geplant',Active:'Aktiv',Completed:'Abgeschlossen'},ar:{Upcoming:'قادم',Active:'جارٍ',Completed:'مكتمل'}};
+  const events = core.sortedEvents(content);
+  $('#eventGrid').innerHTML = events.map(original => {
+    const event = core.localized(original,locale);
+    const status = statusLabels[locale]?.[event.status] || event.status;
+    const summary=String(event.summary || '');
+    const excerpt=summary.length>260 ? summary.slice(0,260).replace(/\s+\S*$/,'')+'…' : summary;
+    return `<article class="event-card card reveal"><img loading="lazy" src="${esc(event.image || 'assets/images/goya_profile.webp')}" alt="${esc(event.name)}"><div class="body"><span class="event-status status-${original.status.toLowerCase()}">${esc(status)}</span><div class="meta">${esc([event.location,event.dateLabel || event.startDate,event.duration].filter(Boolean).join(' • '))}</div><h3>${esc(event.name)}</h3><p>${esc(excerpt)}</p>${summary.length>260 ? '<details><summary>' + ({de:'Details ansehen',ar:'عرض التفاصيل'}[locale] || 'Read details') + '</summary><p class="event-details">' + esc(summary) + '</p></details>' : ''}<div class="event-scale">${esc(event.scale)}</div></div></article>`;
+  }).join('');
+  $('#eventGrid').querySelectorAll('img').forEach(image => image.addEventListener('error',()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='assets/images/goya_profile.webp';}}));
+  $('#eventCount').textContent = content.stats.find(x=>x.label.toLowerCase().includes('events'))?.value || String(events.length);
+  $('#ownershipText').textContent = content.profile.ownership;
+  $('#portalImpact').textContent = content.portal.impact;
+  $('#portalWorkflow').textContent = content.portal.workflow;
 
   $('#suppliers').innerHTML = content.suppliers.map(x=>`<span class="chip">${esc(x)}</span>`).join('');
   $('#posSystems').innerHTML = content.systems.pos.map(x=>`<div class="sys"><b>${esc(x.name)}</b><span>${esc(x.level)}</span></div>`).join('');
@@ -66,7 +64,7 @@
   const slides = content.portal.slides || [];
   $('#portalSlides').innerHTML = slides.map((s,i)=>{
     if(s.src) return `<div class="slide ${i===0?'active':''}"><img src="${esc(s.src)}" alt="${esc(s.title)}"></div>`;
-    return `<div class="slide ${i===0?'active':''}"><div class="portal-mock"><div class="mock-top"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-dot"></i></div><div class="mock-body"><div class="mock-side"><div>Dashboard</div><div>Orders</div><div>Inventory</div><div>Production</div><div>Wastage</div><div>History</div></div><div class="mock-main"><div class="eyebrow">Workflow View</div><h4>${esc(s.title)}</h4><div class="mock-sub">${esc(s.subtitle||'')}</div><div class="mock-cards"><div class="mock-card"><strong>Operations</strong><span>Fast, structured workflow</span></div><div class="mock-card"><strong>Records</strong><span>Clear history & follow-up</span></div><div class="mock-card"><strong>Mobile Ready</strong><span>Designed for staff use</span></div></div></div></div></div></div>`;
+    return `<div class="slide ${i===0?'active':''}"><div class="portal-mock"><div class="mock-top"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-dot"></i></div><div class="mock-body"><div class="mock-side"><div>Dashboard</div><div>Orders</div><div>Inventory</div><div>Production</div><div>Wastage</div><div>History</div></div><div class="mock-main"><div class="eyebrow">Workflow illustration</div><h4>${esc(s.title)}</h4><div class="mock-sub">${esc(s.subtitle||'')}</div><div class="mock-cards"><div class="mock-card"><strong>Operations</strong><span>Fast, structured workflow</span></div><div class="mock-card"><strong>Records</strong><span>Clear history & follow-up</span></div><div class="mock-card"><strong>Mobile Ready</strong><span>Designed for staff use</span></div></div></div></div></div></div>`;
   }).join('');
   $('#portalDots').innerHTML = slides.map((_,i)=>`<button aria-label="Slide ${i+1}" data-slide="${i}" class="${i===0?'active':''}"></button>`).join('');
 

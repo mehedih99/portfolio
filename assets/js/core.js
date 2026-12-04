@@ -9,6 +9,7 @@
   }
   window.PortfolioCore = {
     cfg,
+    revision: null,
     supabase: sb,
     configured: !placeholder,
     clone(obj){ return JSON.parse(JSON.stringify(obj)); },
@@ -16,25 +17,77 @@
       const readCache=key=>{try{const value=JSON.parse(localStorage.getItem(key));return value?.profile?value:null}catch{return null}};
       const local=readCache('portfolio_content_preview');
       const cached=readCache('portfolio_content_last_good');
-      if (!sb) return local || cached || this.clone(window.DEFAULT_CONTENT);
+      if (!sb) return this.normalizeContent(local || cached || window.DEFAULT_CONTENT);
       try {
-        const { data, error } = await sb.from('portfolio_content').select('content').eq('id', cfg.contentRowId || 1).maybeSingle().abortSignal(AbortSignal.timeout(5000));
+        const { data, error } = await sb.from('portfolio_content').select('content,updated_at').eq('id', cfg.contentRowId || 1).maybeSingle().abortSignal(AbortSignal.timeout(5000));
         if (error) throw error;
-        if (data?.content?.profile) {try{localStorage.setItem('portfolio_content_last_good',JSON.stringify(data.content))}catch{}return data.content;}
+        if (data?.content?.profile) {this.revision=data.updated_at;try{localStorage.setItem('portfolio_content_last_good',JSON.stringify(data.content))}catch{}return this.normalizeContent(data.content);}
       } catch (e) { console.warn('Remote portfolio load failed, using fallback.', e); }
-      return cached || local || this.clone(window.DEFAULT_CONTENT);
+      return this.normalizeContent(cached || local || window.DEFAULT_CONTENT);
     },
     async saveContent(content){
-      localStorage.setItem('portfolio_content_preview', JSON.stringify(content));
-      if (!sb) return { localOnly:true };
-      const payload = { id: cfg.contentRowId || 1, content, updated_at: new Date().toISOString() };
-      const { error } = await sb.from('portfolio_content').upsert(payload, { onConflict:'id' });
+      content = this.normalizeContent(content);
+      if (!sb) {
+        localStorage.setItem('portfolio_content_preview', JSON.stringify(content));
+        return {localOnly:true};
+      }
+      if (!this.revision) throw new Error('Live content could not be verified. Reload before publishing. Your draft is kept in this browser.');
+      const updatedAt = new Date().toISOString();
+      const {data,error} = await sb.from('portfolio_content')
+        .update({content,updated_at:updatedAt}).eq('id',cfg.contentRowId || 1)
+        .eq('updated_at',this.revision).select('updated_at');
       if (error) throw error;
-      try { localStorage.setItem('portfolio_content_last_good', JSON.stringify(content)); } catch {}
-      return { localOnly:false };
+      if (!data?.length) throw new Error('The portfolio changed in another session. Export your draft, reload and review the latest content before publishing.');
+      this.revision = data[0].updated_at;
+      try { localStorage.setItem('portfolio_content_last_good',JSON.stringify(content)); } catch {}
+      return {localOnly:false};
     },
     clearLocal(){ localStorage.removeItem('portfolio_content_preview'); },
     slug(s){ return (s||'file').toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,''); },
+    eventStatus(value){
+      const status = String(value || '').trim().toLowerCase();
+      if (this.isClosed(status)) return 'Completed';
+      if (['active','ongoing','in progress'].includes(status)) return 'Active';
+      if (['upcoming','planned','preparing'].includes(status)) return 'Upcoming';
+      return '';
+    },
+    eventDate(event){
+      if (/^\d{4}-\d{2}-\d{2}$/.test(event.startDate || '')) return event.startDate;
+      const match = String(event.dateLabel || '').match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+      if (!match) return '';
+      const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+      const month = months.indexOf(match[2].slice(0,3).toLowerCase()) + 1;
+      return month ? match[3] + '-' + String(month).padStart(2,'0') + '-' + match[1].padStart(2,'0') : '';
+    },
+    normalizeContent(source){
+      const content = this.clone(source);
+      content.events = content.events || [];
+      if (!content.eventSchemaVersion && content.campaign?.name) {
+        const campaign = content.campaign;
+        const exists = content.events.some(event => event.name?.trim().toLowerCase() === campaign.name.trim().toLowerCase());
+        if (!exists) content.events.push({id:'legacy-campaign',name:campaign.name,location:campaign.concept,dateLabel:campaign.start,
+          duration:campaign.duration,status:campaign.status,image:campaign.image,summary:campaign.summary,featured:true});
+      }
+      content.eventSchemaVersion = 1;
+      content.events = content.events.map((event,index) => {
+        const item = {...event,id:event.id || 'event-' + this.slug(event.name) + '-' + index};
+        item.startDate = this.eventDate(item);
+        item.status = this.eventStatus(item.status) || (item.startDate > new Date().toISOString().slice(0,10) ? 'Upcoming' : this.eventStatus(item.scale)) || 'Completed';
+        if (this.eventStatus(item.scale)) item.scale = '';
+        if (item.name === 'Summer House' && item.status === 'Completed' && item.summary?.startsWith('A current seasonal outlet campaign with strong customer response.')) {
+          item.summary = 'Managed a seasonal outlet campaign, covering staffing, stock, service readiness and day-to-day execution.';
+        }
+        return item;
+      });
+      content.profile.ownership = content.profile.ownership ?? "I approach hospitality management with an ownership mindset, taking responsibility for the team, daily operations and the business resources entrusted to me. I stay actively involved, manage competing priorities and follow through on the details that keep service running. I value honesty, loyalty and clear communication, raising concerns early and working consistently to earn the owner’s trust.";
+      content.portal.impact = content.portal.impact ?? "Based on my experience using the system, routine administrative work takes approximately 80% less time.";
+      content.portal.workflow = content.portal.workflow ?? 'Team ordering, attendance, supplier-grouped purchasing, inventory counts, production, wastage and operational records in one custom workspace.';
+      return content;
+    },
+    sortedEvents(content){
+      return [...content.events].sort((a,b) => (b.startDate || '').localeCompare(a.startDate || ''));
+    },
+    localized(record,locale){ return {...record,...(record.translations?.[locale] || {})}; },
     isClosed(status){ return /^(closed|completed|ended|finished|inactive|archived)$/i.test(String(status || '').trim()); },
     async prepareUpload(file){
       if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return file;
